@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CINEMA LIGHT STUDIO</title>
+<style>
+:root{--bg:#0b0b0f;--panel:#121218;--line:#24242e;--txt:#e8e8ee;--mute:#8a8a99;--acc:#ff9a3c;--acc2:#3cc8ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:13px/1.4 system-ui,Segoe UI,Roboto,sans-serif;height:100vh;overflow:hidden}
+header{height:48px;display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid var(--line);background:#0e0e13}
+.logo{font-weight:800;letter-spacing:.16em;background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+#status{color:var(--mute);font-size:12px;margin-left:auto;text-align:right}
+main{display:grid;grid-template-columns:1fr 290px;height:calc(100vh - 48px)}
+.viewport{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;container-type:size;background:radial-gradient(ellipse at center,#16161e 0%,#050507 75%)}
+.viewport:fullscreen{background:#000}
+#amb{position:absolute;inset:0;width:100%;height:100%;transform:scale(1.25);pointer-events:none;z-index:0}
+.screen{position:relative;z-index:1;width:min(92cqw,calc((100cqh - 150px) * 16 / 9));aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden;box-shadow:0 30px 80px #000}
+.viewport:fullscreen .screen{width:min(100cqw,calc(100cqh * 16 / 9));border-radius:0}
+#media{position:absolute;inset:0;width:100%;height:100%}
+#yt,#loc{position:absolute;inset:0;width:100%;height:100%;border:0;display:none}
+#temp{position:absolute;inset:0;pointer-events:none;mix-blend-mode:overlay}
+#shield{position:absolute;inset:0;z-index:3;display:none;cursor:pointer}
+.viewport:fullscreen #shield{display:block}
+.empty{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:var(--mute);background:#000}
+.bar{position:absolute;left:0;right:0;bottom:0;z-index:5;padding:14px 18px;display:flex;gap:10px;align-items:center;background:linear-gradient(transparent,#000d);transition:opacity .3s}
+.viewport:fullscreen:not(.show) .bar{opacity:0;pointer-events:none}
+.viewport:fullscreen:not(.show){cursor:none}
+.bar button{background:#1c1c26;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer;min-width:36px}
+.bar button:hover{border-color:var(--acc)}
+#seek{flex:1;min-width:120px}
+#time{font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap;font-size:12px}
+select{background:#1c1c26;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:5px}
+input[type=range]{accent-color:var(--acc)}
+aside{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:16px}
+aside h3{margin:0 0 8px;font-size:11px;letter-spacing:.14em;color:var(--mute);text-transform:uppercase}
+aside h4{margin:18px 0 8px;font-size:12px;color:var(--acc);letter-spacing:.06em}
+.row{display:flex;gap:6px}
+input[type=text]{flex:1;background:#0b0b10;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:8px;min-width:0}
+.btn{background:var(--acc);color:#111;border:0;border-radius:6px;padding:8px 12px;font-weight:700;cursor:pointer}
+.btn.ghost{background:#1c1c26;color:var(--txt);border:1px solid var(--line);font-weight:500}
+.sl{display:block;margin:10px 0}
+.sl span{display:flex;justify-content:space-between}
+.sl b{color:var(--mute);font-weight:500;font-variant-numeric:tabular-nums}
+.sl input{width:100%}
+.hint{color:var(--mute);font-size:11px;margin-top:14px;line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">CINEMA LIGHT STUDIO</div>
+  <div id="status">Pronto. Cole um link do YouTube ou abra um arquivo MP4.</div>
+</header>
+<main>
+  <section class="viewport" id="viewport">
+    <canvas id="amb" width="64" height="36"></canvas>
+    <div class="screen" id="screen">
+      <div id="media">
+        <iframe id="yt" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media"></iframe>
+        <video id="loc" playsinline></video>
+        <div id="temp"></div>
+        <div id="shield"></div>
+      </div>
+      <div class="empty" id="empty">
+        <div id="emptymsg">Nenhum vídeo carregado</div>
+        <a id="ytlink" class="btn" target="_blank" rel="noopener" style="text-decoration:none;display:none">Abrir no YouTube</a>
+      </div>
+    </div>
+    <div class="bar">
+      <button id="b-back" title="Voltar 10s">⏪</button>
+      <button id="b-play" title="Reproduzir / pausar (espaço)">▶</button>
+      <button id="b-fwd" title="Avançar 10s">⏩</button>
+      <input id="seek" type="range" min="0" max="1" value="0" step="0.1">
+      <span id="time">0:00 / 0:00</span>
+      <input id="vol" type="range" min="0" max="100" value="80" style="width:80px" title="Volume">
+      <select id="speed" title="Velocidade">
+        <option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="0.75">0.75x</option>
+        <option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option>
+      </select>
+      <button id="b-fs" title="Tela cheia">⛶</button>
+    </div>
+  </section>
+  <aside>
+    <h3>Fonte</h3>
+    <div class="row">
+      <input type="text" id="url" placeholder="https://youtube.com/watch?v=...">
+      <button class="btn" id="load">Carregar</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn ghost" id="pick" style="flex:1">Abrir arquivo MP4</button>
+      <input type="file" id="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" hidden>
+    </div>
+    <div class="hint">Ambilight com cores reais funciona com arquivos MP4 locais. No YouTube, o navegador não lê os pixels do player, então o halo é uma simulação animada.</div>
+    <div id="panel"></div>
+    <button class="btn ghost" id="reset" style="margin-top:16px;width:100%">Restaurar padrões</button>
+  </aside>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const yt = $('#yt'), loc = $('#loc'), media = $('#media'), temp = $('#temp'), empty = $('#empty');
+const amb = $('#amb'), actx = amb.getContext('2d', {willReadFrequently: true});
+const seek = $('#seek'), timeEl = $('#time'), playBtn = $('#b-play'), vol = $('#vol'), speed = $('#speed');
+const vp = $('#viewport');
+let src = null, ytPlaying = false, ytT = 0, ytD = 0, ytReceived = false, ytTimer = null, dragging = false, idleT = null;
+
+const fmt = s => { s = Math.max(0, s | 0); const h = s / 3600 | 0, m = (s % 3600) / 60 | 0, x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+
+/* ---------- Painel de imagem ---------- */
+const SL = [
+  ['Iluminação', 'brightness', 'Brilho', 100, 0, 200, '%'],
+  ['Iluminação', 'contrast', 'Contraste', 100, 0, 200, '%'],
+  ['Cor', 'saturation', 'Saturação', 100, 0, 250, '%'],
+  ['Cor', 'hue', 'Matiz', 0, -180, 180, '°'],
+  ['Cor', 'temp', 'Temperatura', 0, -100, 100, ''],
+  ['Ambilight', 'ambInt', 'Intensidade', 80, 0, 100, '%'],
+  ['Ambilight', 'ambBlur', 'Difusão', 60, 0, 120, 'px'],
+  ['Ambilight', 'ambSat', 'Saturação do halo', 180, 0, 300, '%']
+];
+const DEF = Object.fromEntries(SL.map(s => [s[1], s[3]]));
+const S = {...DEF};
+
+function buildPanel() {
+  let html = '', g = '';
+  for (const [grp, k, lab, , min, max, u] of SL) {
+    if (grp !== g) { html += `<h4>${grp}</h4>`; g = grp; }
+    html += `<label class="sl"><span>${lab}<b id="v-${k}">${S[k]}${u}</b></span>
+      <input type="range" min="${min}" max="${max}" value="${S[k]}" data-k="${k}" data-u="${u}"></label>`;
+  }
+  $('#panel').innerHTML = html;
+}
+$('#panel').addEventListener('input', e => {
+  const k = e.target.dataset.k; if (!k) return;
+  S[k] = +e.target.value;
+  $('#v-' + k).textContent = S[k] + e.target.dataset.u;
+  look();
+});
+$('#reset').onclick = () => { Object.assign(S, DEF); buildPanel(); look(); };
+function look() {
+  media.style.filter = `brightness(${S.brightness}%) contrast(${S.contrast}%) saturate(${S.saturation}%) hue-rotate(${S.hue}deg)`;
+  temp.style.background = S.temp >= 0 ? `rgba(255,150,40,${S.temp / 160})` : `rgba(60,140,255,${-S.temp / 160})`;
+  amb.style.opacity = S.ambInt / 100;
+  amb.style.filter = `blur(${S.ambBlur}px) saturate(${S.ambSat}%)`;
+}
+
+/* ---------- Mensagens ---------- */
+function setStatus(t) { $('#status').textContent = t; }
+function showEmpty(msg, link) {
+  $('#emptymsg').textContent = msg;
+  const a = $('#ytlink');
+  if (link) { a.href = link; a.style.display = 'inline-block'; } else a.style.display = 'none';
+  empty.style.display = 'flex';
+}
+function hideEmpty() { empty.style.display = 'none'; }
+
+/* ---------- YouTube (protocolo oficial da IFrame API via postMessage) ---------- */
+const YT_ERR = {
+  2: 'Link com parâmetro inválido.',
+  5: 'O navegador não conseguiu reproduzir este vídeo.',
+  100: 'Vídeo não encontrado, removido ou privado.',
+  101: 'O dono deste vídeo não permite exibi-lo fora do YouTube.',
+  150: 'O dono deste vídeo não permite exibi-lo fora do YouTube.'
+};
+function ytCmd(func, args = []) {
+  yt.contentWindow && yt.contentWindow.postMessage(JSON.stringify({event: 'command', func, args}), '*');
+}
+window.addEventListener('message', e => {
+  if (typeof e.data !== 'string' || !e.origin.includes('youtube')) return;
+  let d; try { d = JSON.parse(e.data); } catch { return; }
+  if (d.event === 'onError') { ytFail(YT_ERR[d.info] || 'Erro no YouTube (código ' + d.info + ').', true); return; }
+  if (d.event === 'infoDelivery' && d.info) {
+    ytReceived = true;
+    if (d.info.currentTime != null) ytT = d.info.currentTime;
+    if (d.info.duration) ytD = d.info.duration;
+    if (d.info.playerState != null) ytPlaying = d.info.playerState === 1;
+  }
+});
+function ytId(url) {
+  url = (url || '').trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(url)) return url;
+  const m = url.match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+function ytFail(msg, blocked) {
+  clearTimeout(ytTimer);
+  yt.style.display = 'none';
+  yt.src = 'about:blank';
+  showEmpty(msg, 'https://www.youtube.com/watch?v=' + (ytLast || ''));
+  setStatus(msg);
+}
+let ytLast = null;
+function loadYT(id) {
+  src = 'yt'; ytLast = id;
+  loc.pause(); loc.style.display = 'none';
+  yt.style.display = 'block'; hideEmpty();
+  ytT = 0; ytD = 0; ytPlaying = false; ytReceived = false;
+  clearTimeout(ytTimer);
+  yt.onload = () => {
+    yt.contentWindow.postMessage(JSON.stringify({event: 'listening'}), '*');
+    ytCmd('setVolume', [vol.value]); ytCmd('setPlaybackRate', [+speed.value]);
+  };
+  yt.src = `https://www.youtube-nocookie.com/embed/${id}?enablejsapi=1&rel=0&playsinline=1`;
+  setStatus('YouTube carregado. Ambilight em modo simulado.');
+  ytTimer = setTimeout(() => {
+    if (!ytReceived) ytFail('O YouTube não respondeu. Use o botão para abrir no site.', false);
+  }, 8000);
+}
+$('#load').onclick = () => {
+  const id = ytId($('#url').value);
+  if (!id) { setStatus('Link do YouTube inválido. Use um link como youtube.com/watch?v=...'); return; }
+  loadYT(id);
+};
+$('#url').addEventListener('keydown', e => { if (e.key === 'Enter') $('#load').click(); });
+
+/* ---------- Arquivo local (MP4) ---------- */
+$('#pick').onclick = () => $('#file').click();
+$('#file').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  if (!/^video\/(mp4|webm|quicktime)$/.test(f.type) && !/\.(mp4|webm|mov)$/i.test(f.name)) {
+    setStatus('Formato não suportado. Use MP4 (H.264 + AAC) ou WebM.');
+    return;
+  }
+  clearTimeout(ytTimer);
+  src = 'local'; yt.src = 'about:blank'; yt.style.display = 'none';
+  loc.style.display = 'block'; hideEmpty();
+  loc.src = URL.createObjectURL(f); loc.volume = vol.value / 100;
+  setStatus('Arquivo local carregado. Ambilight com cores reais ativo.');
+};
+loc.onerror = () => {
+  showEmpty('Não foi possível abrir este arquivo. Use MP4 (H.264 + AAC) ou WebM.', null);
+  setStatus('Erro ao abrir o arquivo local.');
+};
+
+/* ---------- Controle unificado ---------- */
+const isPlaying = () => src === 'yt' ? ytPlaying : (src === 'local' && !loc.paused);
+const now = () => src === 'yt' ? ytT : loc.currentTime || 0;
+const dur = () => src === 'yt' ? ytD : loc.duration || 0;
+function play() { if (!src) return; src === 'yt' ? ytCmd('playVideo') : loc.play(); }
+function pause() { if (!src) return; src === 'yt' ? ytCmd('pauseVideo') : loc.pause(); }
+function goTo(t) {
+  if (!src) return;
+  const d = dur() || Infinity; t = Math.min(Math.max(0, t), d);
+  if (src === 'yt') { ytCmd('seekTo', [t, true]); ytT = t; } else loc.currentTime = t;
+}
+function toggle() { isPlaying() ? pause() : play(); }
+
+playBtn.onclick = toggle;
+$('#b-back').onclick = () => goTo(now() - 10);
+$('#b-fwd').onclick = () => goTo(now() + 10);
+vol.oninput = () => { ytCmd('setVolume', [vol.value]); loc.volume = vol.value / 100; };
+speed.onchange = () => { ytCmd('setPlaybackRate', [+speed.value]); loc.playbackRate = +speed.value; };
+seek.oninput = () => { dragging = true; };
+seek.onchange = () => { goTo(+seek.value); dragging = false; };
+$('#b-fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : vp.requestFullscreen();
+$('#shield').onclick = toggle;
+
+setInterval(() => {
+  const c = now(), d = dur();
+  if (!dragging) { seek.max = d || 1; seek.value = c; }
+  timeEl.textContent = fmt(c) + ' / ' + fmt(d);
+  playBtn.textContent = isPlaying() ? '❚❚' : '▶';
+}, 200);
+
+/* Em tela cheia, a barra aparece ao mexer o mouse e some após 2,5 s */
+function wake() {
+  vp.classList.add('show');
+  clearTimeout(idleT);
+  idleT = setTimeout(() => vp.classList.remove('show'), 2500);
+}
+vp.addEventListener('mousemove', wake);
+vp.addEventListener('click', wake);
+
+document.addEventListener('keydown', e => {
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName) && e.target.type !== 'range') return;
+  if (e.code === 'Space') { e.preventDefault(); toggle(); }
+  if (e.code === 'ArrowRight') goTo(now() + 5);
+  if (e.code === 'ArrowLeft') goTo(now() - 5);
+});
+
+/* ---------- Ambilight ---------- */
+function ambientFrame() {
+  if (src === 'local' && loc.readyState >= 2 && !loc.paused) {
+    actx.drawImage(loc, 0, 0, 64, 36);
+  } else if (src === 'yt' && ytPlaying) {
+    const t = performance.now() / 1000 + ytT * 0.5;
+    const g = actx.createLinearGradient(0, 0, 64, 0);
+    for (let i = 0; i <= 4; i++) g.addColorStop(i / 4, `hsl(${(t * 18 + i * 70) % 360} 90% 50%)`);
+    actx.fillStyle = g; actx.fillRect(0, 0, 64, 36);
+  }
+  requestAnimationFrame(ambientFrame);
+}
+
+buildPanel(); look(); ambientFrame();
+</script>
+</body>
+</html>
